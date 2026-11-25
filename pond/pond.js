@@ -30,25 +30,39 @@ export class Pond{
         }
     }
 
+    // Draw Methods
     draw() {
         background(this.waterColor);
+        // this.drawFishShadows();
         this.drawFish();
+        this.drawWater();
     }
 
-    update() {
-        this.updateFish();
+    drawFishShadows() {
+        for (var n=0; n<this.numFish; n++) {
+            this.fish[n].drawShadows();
+        }
     }
 
     drawFish() {
-        for (var n=0; n<20; n++) {
+        for (var n=0; n<this.numFish; n++) {
             this.fish[n].draw();
         }
     }
 
+    drawWater() {
+        return;
+    }
+
+    // Update Methods
     updateFish() {
-        for (var n=0; n<20; n++) {
+        for (var n=0; n<this.numFish; n++) {
             this.fish[n].update();
         }
+    }
+
+    update() {
+        this.updateFish();
     }
 
 }
