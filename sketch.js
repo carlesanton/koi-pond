@@ -20,9 +20,11 @@ let SizeInputs;
 
 let canvas;
 let pond;
+let myFont;
 
 function preload() {
     artwork_seed = prepareP5Js(defaultArtworkSeed);
+    myFont = loadFont('./fonts/PixelifySans-Medium.ttf');
 }
 
 function setup() {
@@ -45,6 +47,8 @@ function setup() {
     canvas.parent("canvas-wrapper");
 
     pond = new Pond(artworkWidth, artworkHeight);
+    textFont(myFont);
+    fps.setFillColor([255, 255, 255]);
 }
 
 function draw() {
@@ -52,6 +56,10 @@ function draw() {
 
     pond.draw();
     pond.update();
+    if (fps.isDisplayEnabled()) {
+        fps.calculateFPS(millis());
+        fps.displayFPS(artworkWidth/2, -artworkHeight/2);
+    }
 }
 
 export function applyUIChanges(){
