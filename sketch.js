@@ -2,6 +2,7 @@ import {FPS} from './lib/JSGenerativeArtTools/fps/fps.js';
 import { Recorder } from './lib/JSGenerativeArtTools/record/record.js';
 import {intialize_toolbar} from './toolbar.js';
 import {scaleCanvasToFit, prepareP5Js} from './lib/JSGenerativeArtTools/utils.js';
+import {Pond} from './pond/pond.js';
 
 export const defaultCanvasWidth = 1280;
 export const defaultCanvasHeight = 720;
@@ -10,8 +11,6 @@ export const defaultFPS = 30;
 
 let artworkWidth;
 let artworkHeight;
-let workingImageWidth;
-let workingImageHeight;
 export let artwork_seed;
 
 export let fps;
@@ -20,6 +19,7 @@ let inputs;
 let SizeInputs;
 
 let canvas;
+let pond;
 
 function preload() {
     artwork_seed = prepareP5Js(defaultArtworkSeed);
@@ -42,15 +42,16 @@ function setup() {
     canvas = createCanvas(artworkWidth, artworkHeight, WEBGL);
 
     // Move Canvas to canvas-wrapper div
-    canvas.parent("canvas-wrapper")
+    canvas.parent("canvas-wrapper");
+
+    pond = new Pond(artworkWidth, artworkHeight);
 }
 
 function draw() {
     clear();
-    background(0);
-    fill(150);
-    circle(0,0,100);
 
+    pond.draw();
+    pond.update();
 }
 
 export function applyUIChanges(){
