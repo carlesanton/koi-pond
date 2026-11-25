@@ -16,6 +16,12 @@ export class Pond{
             Pond.defaultWaterColor[1],
             Pond.defaultWaterColor[2],
         );
+        this.mousePostion = createVector(
+            mouseX - this.size.x / 2,
+            mouseY - this.size.y / 2,
+        )
+
+        this.searchMouse = false;
 
         this.intializePond();
     }
@@ -36,6 +42,11 @@ export class Pond{
         // this.drawFishShadows();
         this.drawFish();
         this.drawWater();
+        // this.drawCursor()
+    }
+
+    drawCursor() {
+        circle(this.mousePostion.x, this.mousePostion.y, 10)
     }
 
     drawFishShadows() {
@@ -57,12 +68,23 @@ export class Pond{
     // Update Methods
     updateFish() {
         for (var n=0; n<this.numFish; n++) {
-            this.fish[n].update();
+            this.fish[n].update(this.mousePostion, this.searchMouse);
         }
+    }
+
+    updateMousePos() {
+        this.mousePostion = createVector(
+            mouseX - this.size.x / 2,
+            mouseY - this.size.y / 2,
+        )
     }
 
     update() {
         this.updateFish();
+        this.updateMousePos();
     }
 
+    setSearchMouse(searchMouse) {
+        this.searchMouse = searchMouse
+    }
 }

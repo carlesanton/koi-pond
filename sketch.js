@@ -96,7 +96,17 @@ export function flipSize(){
     applyUIChanges();
 }
 
+function mousePressed() {
+    pond.setSearchMouse(true);
+    // pond.setSearchMouse = true;
+}
+function mouseReleased() {
+    pond.setSearchMouse(false);
+}
+
 window.preload = preload
 window.setup = setup
 window.draw = draw
 window.windowResized = windowResized
+window.mousePressed = mousePressed
+window.mouseReleased = mouseReleased

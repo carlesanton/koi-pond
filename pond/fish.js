@@ -1,4 +1,5 @@
 import {Segment} from './segment.js';
+import {Tail} from './tail.js';
 export class Fish{
     static defaultSizeMin = 50;
     static defaultSizeMax = 100;
@@ -24,10 +25,14 @@ export class Fish{
 
         this.angle = random(TWO_PI);
         this.speed = map(this.size, Fish.defaultSizeMin, Fish.defaultSizeMax, 2.2, 0.9);
+        this.minSpeed = this.speed;
+        this.maxSpeed = 4.0*this.speed;
         this.angularVelocity = 0;
         this.turnChangeRate = 0.005;
         this.maxTurnSpeed = 0.2;
         this.maxBendAngle = Fish.maxBendAngle;
+        this.orbitDir = random() < 0.5 ? 1 : -1;
+        this.orbitRadius = random(55, 95);
 
         this.segments = []
         this.numSegments = Fish.numSegments;
@@ -42,11 +47,21 @@ export class Fish{
             const progress = s / this.numSegments; // 0 -> 1 from front to tail
             const segmentSize = lerp(this.size * 0.85, this.size * this.endSegmentScale, progress);
 
-            this.segments.push(new Segment(
+            var newSegment = new Segment(
                 segmentPos,
                 segmentSize,
                 this.fillColor,
-            ))
+                this.angle,
+            )
+            if (s==this.numSegments) {
+                newSegment = new Tail(
+                    segmentPos,
+                    segmentSize,
+                    this.fillColor,
+                    this.angle,
+                )
+            }
+            this.segments.push(newSegment)
         }
         // console.log('this.segments', this.segments)
     }
@@ -78,41 +93,47 @@ export class Fish{
         }
     }
 
-    update() {
-        // Smoothly change turning rate instead of snapping angle randomly
-        this.angularVelocity += random(-this.turnChangeRate, this.turnChangeRate);
-        this.angularVelocity = constrain(
-            this.angularVelocity,
-            -this.maxTurnSpeed,
-            this.maxTurnSpeed
-        );
+    update(targetPos = null, seekMouse = false) {
+        const startAngle = this.angle;
+        let orbitSpeedMult = 1.0;
+        if (seekMouse && targetPos) {
+            orbitSpeedMult = this.orbitOrSeek(targetPos, this.orbitRadius, this.orbitDir, 0.08);
+            this.angularVelocity += random(-this.turnChangeRate * 0.2, this.turnChangeRate * 0.2);
+            this.angularVelocity = constrain(this.angularVelocity, -this.maxTurnSpeed, this.maxTurnSpeed);
+            this.angularVelocity *= 0.92;
+            this.angle += this.angularVelocity * 0.25;
+            this.speed *= 2.09;
+        } else {
+            // Regular wandering
+            this.angularVelocity += random(-this.turnChangeRate, this.turnChangeRate);
+            this.angularVelocity = constrain(this.angularVelocity, -this.maxTurnSpeed, this.maxTurnSpeed);
+            this.angularVelocity *= 0.96;
+            this.angle += this.angularVelocity;
+            this.speed *= 0.91;
+        }
 
-        // Gently damp turning so fish swim straighter between curves
-        this.angularVelocity *= 0.96;
-        this.angle += this.angularVelocity;
+        this.speed = constrain(this.speed, this.minSpeed, this.maxSpeed)
 
-        // Smoothly steer away from pond boundaries before moving forward
         const turnRatio = this.keepInPond();
 
-        // Slightly ease speed during tighter turns so the spine follows cleanly
-        const currentSpeed = this.speed * lerp(1.0, 0.75, turnRatio);
+        // Cap total angle change per frame so turns stay smooth and body doesn't snap
+        const maxFrameTurn = this.maxTurnSpeed * 1.25;
+        const clampedTurn = constrain(this.wrapAngle(this.angle - startAngle), -maxFrameTurn, maxFrameTurn);
+        this.angle = startAngle + clampedTurn;
 
-        // Move forward along the current direction
+        const currentSpeed = this.speed * orbitSpeedMult * lerp(1.0, 0.75, turnRatio);
         const velocity = p5.Vector.fromAngle(this.angle, currentSpeed);
         this.position.add(velocity);
 
-        // Move Body from head (0) to tail
+        // Update body chain from head (0) to tail
         let leaderAngle = this.angle;
-        for (var s = 0; s < this.numSegments; s++) {
-            var target = this;
-            if (s > 0) {
-                target = this.segments[s - 1];
-            }
+        for (let s = 0; s < this.numSegments; s++) {
+            const target = s === 0 ? this.position : this.segments[s - 1].position;
             this.segments[s].update(
-                target.position,
+                target,
                 this.size * this.segmentSeparation,
                 leaderAngle,
-                this.maxBendAngle,
+                this.maxBendAngle
             );
             leaderAngle = this.segments[s].angle;
         }
@@ -151,5 +172,49 @@ export class Fish{
         }
 
         return 0;
+    }
+    wrapAngle(a) {
+        return atan2(sin(a), cos(a));
+    }
+
+    orbitOrSeek(targetPos, orbitRadius = 100, orbitDir = 1, turnStrength = 0.08) {
+        const toTarget = p5.Vector.sub(targetPos, this.position);
+        const dist = toTarget.mag();
+
+        if (dist < 1) return 0;
+
+        let desiredAngle;
+        let speedMultiplier = 1.0;
+
+        if (dist > orbitRadius * 1.15) {
+            // Approach the orbit zone
+            desiredAngle = toTarget.heading();
+        } else {
+            // Vector pointing from mouse -> fish
+            const radialOut = p5.Vector.sub(this.position, targetPos).normalize();
+
+            // Tangent direction (+90 deg or -90 deg) for circular motion around the mouse
+            const tangentAngle = radialOut.heading() + (HALF_PI * orbitDir);
+
+            // Gently pull inward if slightly outside orbitRadius, or push outward if too close
+            // const radialError = constrain((orbitRadius - dist) / orbitRadius, -0.5, 0.5);
+            const radialError = constrain((orbitRadius - dist) / orbitRadius, -1, 1);
+            const inwardAngle = toTarget.heading();
+            const radialBlend = this.wrapAngle(inwardAngle - tangentAngle) * (radialError * 0.6);
+
+            desiredAngle = tangentAngle + radialBlend;
+
+            // Slightly ease speed while orbiting so curves stay smooth
+            speedMultiplier = 0.85;
+        }
+
+        const diff = this.wrapAngle(desiredAngle - this.angle);
+        const maxStep = this.maxTurnSpeed * 1.25;
+        const step = constrain(diff * turnStrength, -maxStep, maxStep);
+
+        this.angle += step;
+        this.angularVelocity = lerp(this.angularVelocity, step, 0.25);
+
+        return speedMultiplier;
     }
 }
