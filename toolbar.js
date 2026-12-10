@@ -11,6 +11,7 @@ import {
     flipSize,
     fps,
     recorder,
+    pond,
     // updateArtworkSettings,
 } from './sketch.js'
 
@@ -68,6 +69,12 @@ function intialize_toolbar(){
     SizeInputs['main-toolbar'].querySelector('input[type="checkbox"]').checked = false
     toolbar.appendChild(SizeInputs['main-toolbar']);
     elements_dict['sizeInputs'] = SizeInputs;
+
+    // Recorder UI
+    var pondInputs = pond.createSettingsCard();
+    pondInputs['main-toolbar'].querySelector('input[type="checkbox"]').checked = false
+    toolbar.appendChild(pondInputs['main-toolbar']);
+    elements_dict['pondInputs'] = pondInputs;
 
     // Recorder UI
     var recorderInputs = recorder.createSettingsCard();

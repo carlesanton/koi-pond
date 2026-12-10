@@ -19,7 +19,7 @@ let inputs;
 let SizeInputs;
 
 let canvas;
-let pond;
+export let pond;
 let myFont;
 
 function preload() {
@@ -31,6 +31,7 @@ function setup() {
     recorder = new Recorder()
     fps = new FPS()
     fps.setFPS(defaultFPS)
+    pond = new Pond(defaultCanvasWidth, defaultCanvasHeight);
 
     inputs = intialize_toolbar();
     SizeInputs = inputs.sizeInputs;
@@ -45,8 +46,8 @@ function setup() {
 
     // Move Canvas to canvas-wrapper div
     canvas.parent("canvas-wrapper");
+    scaleCanvasToFit(canvas, artworkHeight, artworkWidth)
 
-    pond = new Pond(artworkWidth, artworkHeight);
     textFont(myFont);
     fps.setFillColor([255, 255, 255]);
 }
