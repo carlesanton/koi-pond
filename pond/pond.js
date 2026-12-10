@@ -5,7 +5,7 @@ import {
 import {Fish} from './fish.js';
 
 export class Pond{
-    static defaultNumFish = 1;
+    static defaultNumFish = 15;
     static defaultWaterColor = [185, 200, 208];
 
     constructor(pond_width, pond_height){
@@ -37,14 +37,12 @@ export class Pond{
     intializeFish() {
         for (var n=0; n<this.numFish; n++) {
             // this.fish.push(new Fish(this.size.x, this.size.y));
-            console.log('this.size', this.size)
             this.addFish()
             // this.fish.push(new Fish(1, 1));
         }
     }
 
     addFish() {
-        console.log('this.size', this.size)
         this.fish.push(new Fish(this.size.x, this.size.y));
     }
 
@@ -130,7 +128,7 @@ export class Pond{
             'Number of Fish',
             this.numFish,
             0,
-            150,
+            50,
             (value) => this.setNumFish(value),
         );
         elements_dict['numFish'] = numFish.getElementsByTagName('input')[0];
