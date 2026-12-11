@@ -1,12 +1,12 @@
 import {Segment} from './segment.js';
 import {Tail} from './tail.js';
 export class Fish{
-    static defaultSizeMin = 50;
-    static defaultSizeMax = 100;
-    static numSegments = 30;
-    static segmentSeparation = 0.05;
-    static endSegmentScale = 0.3;
-    static maxBendAngle = 0.15;
+    static defaultSizeMin = 1;
+    static defaultSizeMax = 2;
+    static numSegments = 15;
+    static segmentSeparation = 5;
+    static endSegmentScale = 0.0;
+    static maxBendAngle = 0.05;
 
     constructor(spawnPondWidth, spawnPondHeight) {
         this.pondWidth = spawnPondWidth;
@@ -24,28 +24,34 @@ export class Fish{
         );
 
         this.angle = random(TWO_PI);
-        this.speed = map(this.size, Fish.defaultSizeMin, Fish.defaultSizeMax, 2.2, 0.9);
+        this.speed = map(this.size, Fish.defaultSizeMin, Fish.defaultSizeMax, 3.2,  1.5);
         this.minSpeed = this.speed;
-        this.maxSpeed = 4.0*this.speed;
+        this.maxSpeed = 2.5*this.speed;
         this.angularVelocity = 0;
         this.turnChangeRate = 0.005;
-        this.maxTurnSpeed = 0.2;
+        this.maxTurnSpeed = 2;
         this.maxBendAngle = Fish.maxBendAngle;
         this.orbitDir = random() < 0.5 ? 1 : -1;
         this.orbitRadius = random(55, 95);
+
+        // Swim Pars
+        this.swimPhase = random(TWO_PI);
+        this.swimFreq = random(0.2, 0.25); // radians per frame
+        this.swimAmp = this.size * 2;   // max wave amplitude near the tail
+        this.swimDecay = 1;
 
         this.segments = []
         this.numSegments = Fish.numSegments;
         this.segmentSeparation = Fish.segmentSeparation;
         this.endSegmentScale = Fish.endSegmentScale;
-        const stepSpacing = this.size * this.segmentSeparation;
+        const stepSpacing = this.segmentSeparation*this.size;
 
         for (var s=1; s<=this.numSegments; s++){
             const offset = p5.Vector.fromAngle(this.angle + PI, stepSpacing * s);
             const segmentPos = p5.Vector.add(this.position, offset);
 
             const progress = s / this.numSegments; // 0 -> 1 from front to tail
-            const segmentSize = lerp(this.size * 0.85, this.size * this.endSegmentScale, progress);
+            const segmentSize = lerp(0.85, this.endSegmentScale, progress);
 
             var newSegment = new Segment(
                 segmentPos,
@@ -65,6 +71,9 @@ export class Fish{
         }
         // console.log('this.segments', this.segments)
     }
+
+    perpendicular = (value) => createVector(-value.y, value.x);
+
 
     draw() {
         this.drawShadows()
@@ -117,7 +126,7 @@ export class Fish{
         const turnRatio = this.keepInPond();
 
         // Cap total angle change per frame so turns stay smooth and body doesn't snap
-        const maxFrameTurn = this.maxTurnSpeed * 1.25;
+        const maxFrameTurn = this.maxTurnSpeed;
         const clampedTurn = constrain(this.wrapAngle(this.angle - startAngle), -maxFrameTurn, maxFrameTurn);
         this.angle = startAngle + clampedTurn;
 
@@ -125,17 +134,42 @@ export class Fish{
         const velocity = p5.Vector.fromAngle(this.angle, currentSpeed);
         this.position.add(velocity);
 
-        // Update body chain from head (0) to tail
+        // Swimming cycle depending on current speed
+        const speedSwimMult = currentSpeed / (
+            Math.max(this.minSpeed, 0.001) * this.size
+        );
+        this.swimPhase += this.swimFreq * speedSwimMult;
+
+        let leaderPos = this.position;
         let leaderAngle = this.angle;
         for (let s = 0; s < this.numSegments; s++) {
-            const target = s === 0 ? this.position : this.segments[s - 1].position;
-            this.segments[s].update(
-                target,
-                this.size * this.segmentSeparation,
+            const seg = this.segments[s];
+
+            // 0 near head -> 1 at tail; squaring keeps the head much calmer than the tail
+            const spineRatio = pow((s + 1) / this.numSegments,this.swimDecay);
+            const waveEnvelope = spineRatio;
+
+            // Wave travels backward along the spine as swimPhase increases
+            const waveOffsetMag = 
+                sin(this.swimPhase - s * 0.5) * 
+                this.swimAmp * waveEnvelope * pow(speedSwimMult,0.5);
+
+            // Perpendicular vector to the current heading
+            const tangent = p5.Vector.normalize(
+                p5.Vector.sub(leaderPos, this.segments[s].position),
+                p5.Vector.fromAngle(leaderAngle),
+            );
+            const normal = this.perpendicular(tangent);
+            const waveTarget = p5.Vector.add(leaderPos, p5.Vector.mult(normal, waveOffsetMag));
+            seg.update(
+                waveTarget,
+                this.segmentSeparation*this.size,
                 leaderAngle,
                 this.maxBendAngle
             );
-            leaderAngle = this.segments[s].angle;
+
+            leaderPos = seg.position;
+            leaderAngle = seg.angle;
         }
     }
 
@@ -173,11 +207,12 @@ export class Fish{
 
         return 0;
     }
+
     wrapAngle(a) {
         return atan2(sin(a), cos(a));
     }
 
-    orbitOrSeek(targetPos, orbitRadius = 100, orbitDir = 1, turnStrength = 0.08) {
+    orbitOrSeek(targetPos, orbitRadius = 450, orbitDir = 1, turnStrength = 0.08) {
         const toTarget = p5.Vector.sub(targetPos, this.position);
         const dist = toTarget.mag();
 
