@@ -8,6 +8,16 @@ export class Fish{
     static endSegmentScale = 0.0;
     static maxBendAngle = 0.05;
 
+    // Fins
+    // Pectoral
+    static pectoralFinsPos = 0.25; // relative to its lenght
+    static pectoralFinsWidth = .15; // relative to its lenght
+    static pectoralFinsHeight = 6; // relative to its lenght
+    // Pelvic
+    static pelvicFinsPos = 0.55; // relative to its lenght
+    static pelvicFinsWidth = .2; // relative to its lenght
+    static pelvicFinsHeight = 4; // relative to its lenght
+
     constructor(spawnPondWidth, spawnPondHeight) {
         this.pondWidth = spawnPondWidth;
         this.pondHeight = spawnPondHeight;
@@ -41,6 +51,8 @@ export class Fish{
         this.swimDecay = 1;
 
         this.segments = []
+        this.permieterLeft = []
+        this.permieterRight = []
         this.numSegments = Fish.numSegments;
         this.segmentSeparation = Fish.segmentSeparation;
         this.endSegmentScale = Fish.endSegmentScale;
@@ -74,19 +86,211 @@ export class Fish{
 
     perpendicular = (value) => createVector(-value.y, value.x);
 
+    buildPerimeter() {
+        for (var s=0; s<this.numSegments; s++){
+            const previous = Math.max(0, s - 1);
+            const next = Math.min(this.numSegments - 1, s + 1);
+            const tangent = p5.Vector.normalize(
+                p5.Vector.sub(this.segments[previous].position, this.segments[next].position),
+                p5.Vector.fromAngle(this.angle),
+            );
+            const normal = this.perpendicular(tangent);
+
+            const halfWidth = this.widthAt(s);
+
+            const left = p5.Vector.add(
+                this.segments[s].position,
+                // p5.Vector.add(this.segments[s].position, p5.Vector.mult(normal, wave)),
+                p5.Vector.mult(normal, halfWidth)
+            );
+            const right = p5.Vector.add(
+                this.segments[s].position,
+                // p5.Vector.add(this.segments[s].position, p5.Vector.mult(normal, wave)),
+                p5.Vector.mult(normal, -halfWidth)
+            );
+
+            this.permieterLeft[s] = left;
+            this.permieterRight[s] = right;
+
+            // vertex(right.x, right.y);
+
+        }
+    }
 
     draw() {
-        this.drawShadows()
-        fill(this.fillColor);
+        this.buildPerimeter();
+        // this.drawShadows()
+        this.drawPectoralFins();
+        this.drawPelvicFins();
+        this.drawMainBody();
+        this.drawTail();
+        // this.drawHead();
+        // this.drawSpine()
+    }
+
+    drawHead() {
+        const headForward = p5.Vector.normalize(
+            p5.Vector.sub(this.segments[0].position, this.segments[1].position),
+            p5.Vector.fromAngle(this.angle),
+        );
+        const headNormal = this.perpendicular(headForward);
+        const noseCenter = p5.Vector.add(this.segments[0].position, p5.Vector.mult(headForward, 4));
+        const noseHalfWidth = this.widthAt(0) * 0.4;
+        const noseLeft = p5.Vector.add(noseCenter, p5.Vector.mult(headNormal, noseHalfWidth));
+        const noseRight = p5.Vector.add(noseCenter, p5.Vector.mult(headNormal, -noseHalfWidth));
+
+        push();
         strokeWeight(0);
-        // circle(this.position.x, this.position.y, this.size);
-        // console.log(this.segments);
-        // for (segment of this.segments) {
-        //     segment.draw()
-        // }
+        fill(this.fillColor)
+        beginShape(TRIANGLES);
+        vertex(this.permieterLeft[0].x, this.permieterLeft[0].y);
+        vertex(noseLeft.x, noseLeft.y);
+        vertex(noseRight.x, noseRight.y);
+
+        vertex(this.permieterLeft[0].x, this.permieterLeft[0].y);
+        vertex(noseRight.x, noseRight.y);
+        vertex(this.permieterRight[0].x, this.permieterRight[0].y);
+        endShape();
+
+        pop();
+    }
+
+    drawMainBody() {
+        push();
+        strokeWeight(0);
+        fill(this.fillColor);
+        beginShape(QUADS)
+
         for (var s=0; s<this.numSegments; s++){
-            this.segments[s].draw()
+            const previous = Math.max(0, s - 1);
+            const next = Math.min(this.numSegments - 1, s + 1);
+
+            vertex(this.permieterLeft[s].x, this.permieterLeft[s].y);
+            vertex(this.permieterRight[s].x, this.permieterRight[s].y);
+            vertex(this.permieterRight[previous].x, this.permieterRight[previous].y);
+            vertex(this.permieterLeft[previous].x, this.permieterLeft[previous].y);
         }
+        endShape()
+        pop();
+    }
+
+    drawSpine() {
+        push()
+        for (var s=0; s<this.numSegments; s++){
+            beginShape(LINES)
+            const next = Math.min(this.numSegments-1, s+1);
+            // console.log('next', next)
+            vertex(this.segments[s].position.x, this.segments[s].position.y);
+            vertex(this.segments[next].position.x, this.segments[next].position.y);
+            endShape()
+            fill(0, 0, 0);
+            circle(this.segments[s].position.x, this.segments[s].position.y, 2);
+        }
+        pop()
+    }
+
+    drawTail() {
+        const tailNode = this.numSegments - 1;
+
+        const tailForward = p5.Vector.normalize(
+            p5.Vector.sub(this.segments[tailNode - 1].position, this.segments[tailNode].position),
+        );
+        const tailNormal = this.perpendicular(tailForward);
+        const tailBackward = p5.Vector.mult(tailForward, -1);
+        const tailSpread = 8*this.size * (0.58 + 0.08 * Math.sin(this.swimPhase - 0.8));
+        const upperFin = p5.Vector.add(
+            p5.Vector.add(this.segments[tailNode].position, p5.Vector.mult(tailBackward, this.size * 10.38)),
+            p5.Vector.mult(tailNormal, tailSpread),
+        );
+        const lowerFin = p5.Vector.add(
+            p5.Vector.add(this.segments[tailNode].position, p5.Vector.mult(tailBackward, this.size * 10.38)),
+            p5.Vector.mult(tailNormal, -tailSpread),
+        );
+        const tailNotch = p5.Vector.add(
+            this.segments[tailNode].position,
+            p5.Vector.mult(tailBackward, this.size * 7.6),
+        );
+
+        
+        push();
+        fill(this.fillColor)
+        noStroke()
+        // strokeWeight(1)
+        beginShape(TRIANGLES);
+        vertex(this.segments[tailNode].position.x, this.segments[tailNode].position.y);
+        vertex(upperFin.x, upperFin.y)
+        vertex(tailNotch.x, tailNotch.y)
+        
+        vertex(this.segments[tailNode].position.x, this.segments[tailNode].position.y);
+        vertex(tailNotch.x, tailNotch.y)
+        vertex(lowerFin.x, lowerFin.y)
+        endShape();
+        pop();
+    }
+
+    drawPectoralFins() {
+        this.drawFins(Fish.pectoralFinsPos, Fish.pectoralFinsWidth, Fish.pectoralFinsHeight*this.size);
+    }
+
+    drawPelvicFins() {
+        this.drawFins(Fish.pelvicFinsPos, Fish.pelvicFinsWidth, Fish.pelvicFinsHeight*this.size);
+    }
+
+    drawFins(pos, width, height) {
+        const pectoralFinsStartIndex = parseInt(this.numSegments * pos);
+        const pectoralFinsEndIndex = Math.min(
+            this.numSegments - 1,
+            parseInt(pectoralFinsStartIndex + this.numSegments * width)
+        );
+
+        const tangent = p5.Vector.normalize(
+            p5.Vector.sub(this.permieterLeft[pectoralFinsStartIndex], this.permieterLeft[pectoralFinsEndIndex]),
+            p5.Vector.fromAngle(this.angle),
+        );
+        const normal = this.perpendicular(tangent);
+
+        const pectoralFinHalfPoint = parseInt((pectoralFinsEndIndex-pectoralFinsStartIndex)/2+pectoralFinsStartIndex)
+        const pectoralFinsRightPoint = p5.Vector.add(this.permieterLeft[pectoralFinHalfPoint], p5.Vector.mult(normal, height));
+        const pectoralFinsLeftPoint = p5.Vector.add(this.permieterRight[pectoralFinHalfPoint], p5.Vector.mult(normal, -height));
+        // const pectoralFinsPoint = p5.Vector.add(this.segments[pectoralFinHalfPoint].position, p5.Vector.mult(normal, 20));
+
+        push();
+        strokeWeight(0);
+        fill(
+            this.fillColor.levels[0],
+            this.fillColor.levels[1],
+            this.fillColor.levels[2],
+            255 * 0.8,
+        );
+        beginShape(QUADS);
+        // Right
+        vertex(this.permieterLeft[pectoralFinsStartIndex].x, this.permieterLeft[pectoralFinsStartIndex].y)
+        vertex(this.permieterRight[pectoralFinHalfPoint].x, this.permieterRight[pectoralFinHalfPoint].y)
+        vertex(this.permieterLeft[pectoralFinsEndIndex].x, this.permieterLeft[pectoralFinsEndIndex].y)
+        vertex(pectoralFinsRightPoint.x, pectoralFinsRightPoint.y)
+        
+        // // Left
+        vertex(this.permieterRight[pectoralFinsStartIndex].x, this.permieterRight[pectoralFinsStartIndex].y)
+        vertex(this.permieterLeft[pectoralFinHalfPoint].x, this.permieterLeft[pectoralFinHalfPoint].y)
+        vertex(this.permieterRight[pectoralFinsEndIndex].x, this.permieterRight[pectoralFinsEndIndex].y)
+        vertex(pectoralFinsLeftPoint.x, pectoralFinsLeftPoint.y)
+
+        endShape();
+        pop();
+
+    }
+
+    widthAt(i) {
+        const x = constrain((i)/this.numSegments, 0, 1);
+        if (x < 0 || x >= 1) return 0;
+        const t = lerp(0.01, 1, x);
+
+        const a = .6;
+        const b = 1.4;
+        const k = 2.7;
+
+        const profile = k * pow(t, a) * pow(1 - t, b);
+        return profile * 10 * Math.pow(this.size,1.1);
     }
 
     drawShadows() {
