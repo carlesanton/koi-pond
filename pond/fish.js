@@ -8,6 +8,11 @@ export class Fish{
     static endSegmentScale = 0.0;
     static maxBendAngle = 0.05;
 
+    // Perimeter deafault shape
+    static headStartPoint = .6;
+    static bodyCurvatureDecayPower = 1.4;
+    static thickness = 30;
+
     // Fins
     // Pectoral
     static pectoralFinsPos = 0.25; // relative to its lenght
@@ -34,9 +39,13 @@ export class Fish{
         );
 
         this.angle = random(TWO_PI);
+        
+        // Speed pars
         this.speed = map(this.size, Fish.defaultSizeMin, Fish.defaultSizeMax, 3.2,  1.5);
         this.minSpeed = this.speed;
         this.maxSpeed = 2.5*this.speed;
+        
+        // Turn pars
         this.angularVelocity = 0;
         this.turnChangeRate = 0.005;
         this.maxTurnSpeed = 2;
@@ -49,6 +58,11 @@ export class Fish{
         this.swimFreq = random(0.2, 0.25); // radians per frame
         this.swimAmp = this.size * 2;   // max wave amplitude near the tail
         this.swimDecay = 1;
+
+        // Body pars
+        this.headStartPoint = Fish.headStartPoint
+        this.bodyCurvatureDecayPower = Fish.bodyCurvatureDecayPower
+        this.thickness = Fish.thickness
 
         this.segments = []
         this.permieterLeft = []
@@ -163,7 +177,6 @@ export class Fish{
 
         for (var s=0; s<this.numSegments; s++){
             const previous = Math.max(0, s - 1);
-            const next = Math.min(this.numSegments - 1, s + 1);
 
             vertex(this.permieterLeft[s].x, this.permieterLeft[s].y);
             vertex(this.permieterRight[s].x, this.permieterRight[s].y);
@@ -179,7 +192,6 @@ export class Fish{
         for (var s=0; s<this.numSegments; s++){
             beginShape(LINES)
             const next = Math.min(this.numSegments-1, s+1);
-            // console.log('next', next)
             vertex(this.segments[s].position.x, this.segments[s].position.y);
             vertex(this.segments[next].position.x, this.segments[next].position.y);
             endShape()
@@ -285,12 +297,8 @@ export class Fish{
         if (x < 0 || x >= 1) return 0;
         const t = lerp(0.01, 1, x);
 
-        const a = .6;
-        const b = 1.4;
-        const k = 2.7;
-
-        const profile = k * pow(t, a) * pow(1 - t, b);
-        return profile * 10 * Math.pow(this.size,1.1);
+        const profile = this.thickness * pow(t, this.headStartPoint) * pow(1 - t, this.bodyCurvatureDecayPower);
+        return profile * Math.pow(this.size,1.1); // Bigger fish are more round than small ones
     }
 
     drawShadows() {
@@ -311,9 +319,9 @@ export class Fish{
         let orbitSpeedMult = 1.0;
         if (seekMouse && targetPos) {
             orbitSpeedMult = this.orbitOrSeek(targetPos, this.orbitRadius, this.orbitDir, 0.08);
-            this.angularVelocity += random(-this.turnChangeRate * 0.2, this.turnChangeRate * 0.2);
-            this.angularVelocity = constrain(this.angularVelocity, -this.maxTurnSpeed, this.maxTurnSpeed);
-            this.angularVelocity *= 0.92;
+            // this.angularVelocity += random(-this.turnChangeRate * 0.2, this.turnChangeRate * 0.2);
+            // this.angularVelocity = constrain(this.angularVelocity, -this.maxTurnSpeed, this.maxTurnSpeed);
+            // this.angularVelocity *= 0.92;
             this.angle += this.angularVelocity * 0.25;
             this.speed *= 2.09;
         } else {
